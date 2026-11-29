@@ -11,19 +11,9 @@ const serp=$('#serp-form');if(serp){function update(){for(const key of ['title',
 (()=>{
   'use strict';
   if(window.IDigitalAnalytics) return;
-  // Privacidade: manter desativado até confirmação do controlador, contato e retenção.
-  const analyticsReady=false;
-  if(!analyticsReady){
-    window['ga-disable-G-J68Q0TNDN2']=true;
-    window.IDigitalAnalytics={event:()=>{}};
-    try{localStorage.removeItem('idigital_analytics_consent_v1')}catch{}
-    for(const c of document.cookie.split(';')){const name=c.split('=')[0].trim();if(/^_ga(?:_|$)/.test(name)){document.cookie=name+'=; Max-Age=0; path=/; SameSite=Lax';document.cookie=name+'=; Max-Age=0; path=/; domain='+location.hostname+'; SameSite=Lax'}}
-    const footer=document.querySelector('footer');if(footer){const p=document.createElement('p');p.className='id-cookie-status';p.textContent='Medição opcional temporariamente desativada. ';const a=document.createElement('a');a.href='/privacidade/';a.textContent='Saiba mais sobre privacidade.';p.append(a);footer.append(p)}
-    return;
-  }
-  const id='G-J68Q0TNDN2', key='idigital_analytics_consent_v2', ttl=180*86400000;
+  const id='G-J68Q0TNDN2', key='idigital_analytics_consent_v3', ttl=180*86400000;
   const denied={analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'};
-  let active=false, initialized=false, choice=null;
+  let active=false, initialized=false, choice=null;try{localStorage.removeItem('idigital_analytics_consent_v1');localStorage.removeItem('idigital_analytics_consent_v2')}catch{}
   try {const saved=JSON.parse(localStorage.getItem(key)||'null'); if(saved && ['yes','no'].includes(saved.choice) && Date.now()-saved.at<ttl && Date.now()>=saved.at) choice=saved.choice;} catch{}
   window['ga-disable-'+id]=true;
   const allowed=['utm_source','utm_medium','utm_campaign','utm_content','utm_term','utm_id'];
@@ -35,22 +25,23 @@ const serp=$('#serp-form');if(serp){function update(){for(const key of ['title',
     if(initialized){window.gtag('consent','update',{...denied,analytics_storage:'granted'});send('page_view');return;}
     initialized=true;window.dataLayer=window.dataLayer||[];window.gtag=window.gtag||function(){window.dataLayer.push(arguments);};
     window.gtag('consent','default',denied);window.gtag('consent','update',{...denied,analytics_storage:'granted'});
-    window.gtag('js',new Date());window.gtag('config',id,{...context,send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false});
+    window.gtag('js',new Date());window.gtag('config',id,{...context,send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false,cookie_expires:5184000,cookie_update:false});
     send('page_view');const script=document.createElement('script');script.async=true;script.src='https://www.googletagmanager.com/gtag/js?id='+id;document.head.append(script);
   }
   function clearCookies(){for(const c of document.cookie.split(';')){const name=c.split('=')[0].trim();if(/^_ga(?:_|$)/.test(name)){for(const path of ['/']){document.cookie=name+'=; Max-Age=0; path='+path+'; SameSite=Lax';document.cookie=name+'=; Max-Age=0; path='+path+'; domain='+location.hostname+'; SameSite=Lax';}}}}
   function disable(){active=false;window['ga-disable-'+id]=true;if(initialized)window.gtag('consent','update',denied);clearCookies();}
-  function choose(v){choice=v;try{localStorage.setItem(key,JSON.stringify({choice:v,at:Date.now()}));}catch{}if(v==='yes')enable();else disable();banner.hidden=true;status.textContent=v==='yes'?'Analytics permitido.':'Analytics desativado.';settings.focus();}
+  function choose(v){const wasActive=active;choice=v;let saved=false;try{localStorage.setItem(key,JSON.stringify({choice:v,at:Date.now()}));saved=true;}catch{try{localStorage.removeItem(key)}catch{}}if(v==='yes')enable();else disable();banner.hidden=true;status.textContent=v==='yes'?'Analytics permitido.':'Analytics desativado.';settings.focus();if(v==='no'&&wasActive&&saved)location.reload();}
   const footer=document.querySelector('footer')||document.body;
   const settings=document.createElement('button');settings.type='button';settings.className='id-cookie-settings';settings.textContent='Preferências de privacidade';settings.setAttribute('aria-controls','id-analytics-banner');settings.setAttribute('aria-expanded','false');footer.append(settings);
   const status=document.createElement('span');status.className='id-cookie-status';status.setAttribute('role','status');footer.append(status);
   const banner=document.createElement('section');banner.id='id-analytics-banner';banner.className='id-cookie-banner';banner.setAttribute('aria-label','Preferências de privacidade');banner.hidden=true;
-  const title=document.createElement('strong');title.textContent='Sua privacidade importa';const p=document.createElement('p');p.textContent='Com sua autorização, usamos Google Analytics para entender acessos e uso das ferramentas. Recusar não limita nenhuma funcionalidade. Os valores digitados nas ferramentas não são enviados pelos nossos eventos.';
+  const title=document.createElement('strong');title.textContent='Sua privacidade importa';const p=document.createElement('p');p.textContent='Com sua autorização, usamos Google Analytics para medir audiência, origem do tráfego e uso das ferramentas. Não usamos esta integração para anúncios personalizados. Recusar não limita nenhuma funcionalidade. Você pode mudar sua escolha no rodapé. Os nossos eventos personalizados não incluem valores de formulários.';
   const link=document.createElement('a');link.href='/privacidade/';link.textContent='Política de privacidade';const actions=document.createElement('div');actions.className='id-cookie-actions';
   function makeButton(label,v){const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',()=>{choose(v);settings.setAttribute('aria-expanded','false');});return b;}
   const reject=makeButton('Recusar Analytics','no'),accept=makeButton('Aceitar Analytics','yes');actions.append(reject,accept);banner.append(title,p,link,actions);document.body.append(banner);
   settings.addEventListener('click',()=>{banner.hidden=!banner.hidden;settings.setAttribute('aria-expanded',String(!banner.hidden));if(!banner.hidden)reject.focus();});
-  if(choice==='yes')enable();else if(choice==='no')disable();else {banner.hidden=false;settings.setAttribute('aria-expanded','true');}
+  if(choice==='yes')enable();else if(choice==='no')disable();else {clearCookies();banner.hidden=false;settings.setAttribute('aria-expanded','true');}
+  window.addEventListener('storage',e=>{if(e.key===key||e.key===null){let next=null;try{next=JSON.parse(localStorage.getItem(key)||'null')}catch{}if(active&&(!next||next.choice!=='yes')){disable();location.reload()}}});
   const byId=x=>document.getElementById(x), number=x=>byId(x)?.valueAsNumber;
   function trackedTool(event,tool){send(event,tool);send('tool_used',tool);}
   function debounceForm(form,check,event,tool){if(!form)return;let timer,last=null;function emit(){if(!active||!check())return;const snapshot=Array.from(form.elements).filter(e=>e.matches('input,select,textarea')).map(e=>e.value).join('\u0000');if(snapshot===last)return;last=snapshot;trackedTool(event,tool);}form.addEventListener('input',()=>{clearTimeout(timer);if(active)timer=setTimeout(emit,700);});form.addEventListener('submit',()=>{clearTimeout(timer);emit();});form.addEventListener('reset',()=>{clearTimeout(timer);last=null;});}
