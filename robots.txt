@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://joaopaulof182-lang.github.io/sitemap.xml
