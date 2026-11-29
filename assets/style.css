@@ -13,3 +13,21 @@ body[data-theme=dark] .category,body[data-theme=dark] .gov legend{color:#c7e3ba}
 @media(max-width:420px){.id-home .hero{padding:20px}.id-home .hero h1{font-size:clamp(31px,9vw,40px)}.id-signals span{font-size:10px}.id-home .tool-card{padding:13px}.id-home .tool-card h3{font-size:17px}.id-home .id-featured .article-card:not(:first-child) .card-content{padding:12px}.id-network-head{font-size:8px}.id-radar-card{padding-right:65px}}
 @media(prefers-reduced-motion:reduce){.id-pulse{animation:none}.article-card,.tool-card,.id-node circle{transition:none}}
 @media print{.id-theme,.id-reading-progress{display:none!important}body[data-theme=dark]{--ink:#182c28;--muted:#61736c;--paper:white;--line:#d9dfd5;--surface:white;--green:#123a32;color-scheme:light}}
+
+/* 2.0.1 — acessibilidade e estabilidade de layout */
+.btn.light,.dark .btn,.id-experiment .btn.light{color:#123a32;background:#d5f477;border-color:#d5f477}
+.btn.light:hover,.dark .btn:hover,.id-experiment .btn.light:hover{color:#123a32;background:#c5e66b}
+.mobile-toggle{color:var(--ink)}
+.id-theme,.mobile-toggle{min-width:44px;min-height:44px}
+.id-home .chip{min-height:44px}
+.id-pulse{animation-iteration-count:1}
+.article-card img,.cms-cover img{aspect-ratio:auto 16/9}
+.cms-cover figcaption{font-size:13px;color:var(--muted);padding:7px 0}
+.gov .gov-check{min-height:44px;align-items:center}
+.gov .gov-check input{margin:0;width:18px;height:18px;accent-color:#668a43}
+body[data-theme=dark] :is(a,button,input,select,textarea):focus-visible{outline:3px solid #d5f477}
+body[data-theme=dark] .id-cookie-banner button:focus-visible{outline:3px solid #ac791b}
+body[data-theme=dark] .eco .eco-reset{border-color:#82958a}
+body[data-theme=dark] .eco .eco-hero.negative strong{color:#ffd1bd}
+body[data-theme=dark] .gov-banner{background:#173e34}
+@media(max-width:420px){.id-home .id-featured .article-card:not(:first-child){display:flex;grid-template-columns:none}.id-home .id-featured .article-card:not(:first-child)>a .art,.id-home .id-featured .article-card:not(:first-child)>a img{height:175px;aspect-ratio:auto}.id-home .id-featured .article-card:not(:first-child) p{display:block}.id-home .tools-grid{grid-template-columns:1fr}.id-home .tool-card .btn{min-height:44px}}
