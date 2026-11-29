@@ -52,3 +52,20 @@ const serp=$('#serp-form');if(serp){function update(){for(const key of ['title',
   const searchInput=byId('article-search');if(searchInput){let timer;searchInput.addEventListener('input',()=>{clearTimeout(timer);if(active&&searchInput.value.trim())timer=setTimeout(()=>send('internal_search'),800);});}
   const article=document.querySelector('main article:not(.article-card)');if(article&&location.pathname.startsWith('/blog/')&&'IntersectionObserver' in window){let sent=false;const marker=document.createElement('span');marker.style.cssText='display:block;height:1px';marker.setAttribute('aria-hidden','true');article.append(marker);let scrolled=false;window.addEventListener('scroll',()=>{if(window.scrollY>100)scrolled=true;},{passive:true});const observer=new IntersectionObserver(entries=>{if(active&&scrolled&&!sent&&entries.some(e=>e.isIntersecting)){sent=true;send('article_end_viewed');observer.disconnect();}});observer.observe(marker);}
 })();
+
+/* Editorial Intelligence 2.0: preferências locais, navegação e simulação sem envio de valores */
+(()=>{
+ const body=document.body, nav=document.querySelector('header .nav');
+ if(nav){const btn=document.createElement('button');btn.type='button';btn.className='id-theme';btn.setAttribute('aria-label','Alternar modo escuro');const menu=nav.querySelector('.mobile-toggle');if(menu)nav.insertBefore(btn,menu);else nav.append(btn);function theme(dark){body.dataset.theme=dark?'dark':'light';btn.textContent=dark?'☀':'◐';btn.setAttribute('aria-pressed',String(dark));btn.title=dark?'Modo claro':'Modo escuro';try{localStorage.setItem('id2-theme',dark?'dark':'light')}catch{}}let saved=null;try{saved=localStorage.getItem('id2-theme')}catch{}theme(saved==='dark');btn.addEventListener('click',()=>theme(body.dataset.theme!=='dark'));}
+ const article=document.querySelector('.article-shell > article');if(article&&location.pathname.startsWith('/blog/')){const bar=document.createElement('div'),fill=document.createElement('span');bar.className='id-reading-progress';bar.setAttribute('aria-hidden','true');bar.append(fill);body.append(bar);const update=()=>{const start=article.getBoundingClientRect().top+scrollY;const end=Math.max(1,article.offsetHeight-innerHeight);fill.style.width=Math.min(100,Math.max(0,(scrollY-start)/end*100))+'%'};window.addEventListener('scroll',update,{passive:true});window.addEventListener('resize',update);update()}
+ if(!body.classList.contains('id-home'))return;
+ const get=id=>document.getElementById(id);
+ const cards=[...document.querySelectorAll('main [data-article]')];
+ get('id-count-articles').textContent=String(cards.length).padStart(2,'0');
+ get('id-count-tools').textContent=String(document.querySelectorAll('main .tool-card').length).padStart(2,'0');
+ const updateFilter=()=>{const filtered=get('article-search').value.trim()!==''||!!document.querySelector('[data-filter].active:not([data-filter="all"])');body.classList.toggle('id-filtering',filtered);for(const section of document.querySelectorAll('.id-featured,.id-perspectives'))section.hidden=filtered&&![...section.querySelectorAll('[data-article]')].some(c=>!c.hidden)};
+ get('article-search').addEventListener('input',updateFilter);for(const b of document.querySelectorAll('[data-filter]'))b.addEventListener('click',updateFilter);
+ const brl=(v,d=0)=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:d,maximumFractionDigits:d});
+ const updateSim=()=>{const t=Number(get('id-traffic').value),c=Number(get('id-cpc').value);get('id-traffic-out').textContent=t.toLocaleString('pt-BR');get('id-cpc-out').textContent=brl(c,2);get('id-value').textContent=brl(t*c);get('id-annual').textContent=brl(t*c*12)+' ao ano, mantendo o cenário.'};
+ get('id-traffic').addEventListener('input',updateSim);get('id-cpc').addEventListener('input',updateSim);updateSim();
+})();
