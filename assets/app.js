@@ -11,7 +11,17 @@ const serp=$('#serp-form');if(serp){function update(){for(const key of ['title',
 (()=>{
   'use strict';
   if(window.IDigitalAnalytics) return;
-  const id='G-J68Q0TNDN2', key='idigital_analytics_consent_v1', ttl=180*86400000;
+  // Privacidade: manter desativado até confirmação do controlador, contato e retenção.
+  const analyticsReady=false;
+  if(!analyticsReady){
+    window['ga-disable-G-J68Q0TNDN2']=true;
+    window.IDigitalAnalytics={event:()=>{}};
+    try{localStorage.removeItem('idigital_analytics_consent_v1')}catch{}
+    for(const c of document.cookie.split(';')){const name=c.split('=')[0].trim();if(/^_ga(?:_|$)/.test(name)){document.cookie=name+'=; Max-Age=0; path=/; SameSite=Lax';document.cookie=name+'=; Max-Age=0; path=/; domain='+location.hostname+'; SameSite=Lax'}}
+    const footer=document.querySelector('footer');if(footer){const p=document.createElement('p');p.className='id-cookie-status';p.textContent='Medição opcional temporariamente desativada. ';const a=document.createElement('a');a.href='/privacidade/';a.textContent='Saiba mais sobre privacidade.';p.append(a);footer.append(p)}
+    return;
+  }
+  const id='G-J68Q0TNDN2', key='idigital_analytics_consent_v2', ttl=180*86400000;
   const denied={analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'};
   let active=false, initialized=false, choice=null;
   try {const saved=JSON.parse(localStorage.getItem(key)||'null'); if(saved && ['yes','no'].includes(saved.choice) && Date.now()-saved.at<ttl && Date.now()>=saved.at) choice=saved.choice;} catch{}

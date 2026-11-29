@@ -56,6 +56,19 @@ jobs:
             audit site-publico-mobile https://joaopaulof182-lang.github.io/ mobile
           fi
           exit "$failed"
+      - name: Testes funcionais em navegador
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p audit-results
+          npm install --prefix /tmp/portal-qa playwright@1.56.1 --no-audit --no-fund
+          cp .github/audit/functional.mjs /tmp/portal-qa/functional.mjs
+          python3 -m http.server 8765 --bind 127.0.0.1 > audit-results/functional-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in {1..15}; do curl --fail --silent http://127.0.0.1:8765/ > /dev/null && break; sleep 1; done
+          export CHROME_PATH="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          node /tmp/portal-qa/functional.mjs
       - name: Consolidar resultados e sinalizar metas
         if: always()
         run: python3 .github/audit/summarize.py
