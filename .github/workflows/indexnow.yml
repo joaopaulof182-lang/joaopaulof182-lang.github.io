@@ -1,8 +1,6 @@
 name: IndexNow - notificar buscas
 on:
-  workflow_run:
-    workflows: ["pages build and deployment"]
-    types: [completed]
+  push:
     branches: [main]
   workflow_dispatch:
 permissions:
@@ -13,9 +11,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   notify:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     env:
       GH_TOKEN: ${{ github.token }}
       SITE: https://joaopaulof182-lang.github.io
@@ -61,19 +58,23 @@ jobs:
               with urllib.request.urlopen(req, timeout=20) as res:
                   return res.read()
           manual = os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch"
-          runs = get("/actions/runs?branch=main&status=success&per_page=100")["workflow_runs"]
-          deployed = [r for r in runs if r["name"] == "pages build and deployment"]
-          if manual:
-              if not deployed: raise RuntimeError("Nenhum deploy bem-sucedido encontrado")
-              run = max(deployed, key=lambda r:r["run_number"])
-          else:
-              run = event["workflow_run"]
-          sha = run["head_sha"]
+          sha = os.environ["GITHUB_SHA"]
+          for attempt in range(36):
+              runs = get("/actions/runs?branch=main&per_page=100")["workflow_runs"]
+              deployed = [r for r in runs if r["name"] == "pages build and deployment" and r["conclusion"] == "success"]
+              if manual and deployed:
+                  sha = max(deployed, key=lambda r:r["run_number"])["head_sha"]
+                  break
+              if any(r["head_sha"] == sha for r in deployed):
+                  break
+              if attempt == 35:
+                  raise RuntimeError("Deploy bem-sucedido deste commit não encontrado")
+              time.sleep(20)
           urls = pages(sha)
-          # Enviar somente páginas que mudaram desde o deploy anterior.
-          prior = [r for r in deployed if r["run_number"] < run["run_number"] and r["head_sha"] != sha]
+          # Comparar com o último envio bem-sucedido, não apenas com o último deploy.
+          prior = [r for r in runs if r["name"] == "IndexNow - notificar buscas" and r["conclusion"] == "success" and r["head_sha"] != sha and r["event"] == "push"]
           previous = max(prior, key=lambda r:r["run_number"])["head_sha"] if prior else None
-          if manual or previous is None or previous == os.environ["INITIAL_BASE"]:
+          if manual or previous is None:
               changed = urls
           else:
               old = pages(previous)

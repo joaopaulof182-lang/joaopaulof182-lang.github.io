@@ -69,3 +69,41 @@ const serp=$('#serp-form');if(serp){function update(){for(const key of ['title',
  const updateSim=()=>{const t=Number(get('id-traffic').value),c=Number(get('id-cpc').value);get('id-traffic-out').textContent=t.toLocaleString('pt-BR');get('id-cpc-out').textContent=brl(c,2);get('id-value').textContent=brl(t*c);get('id-annual').textContent=brl(t*c*12)+' ao ano, mantendo o cenário.'};
  get('id-traffic').addEventListener('input',updateSim);get('id-cpc').addEventListener('input',updateSim);updateSim();
 })();
+
+/* Biblioteca local, glossário e leitura — sem rastreamento adicional. */
+(()=>{
+'use strict';
+const key='idigital_reader_v1', days=90*86400000;
+const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
+const valid=x=>x&&typeof x.path==='string'&&/^\/blog\/[a-z0-9-]+\/$/.test(x.path)&&typeof x.title==='string';
+let state={favorites:[],history:[],enabled:false};let available=true;
+try{const a=JSON.parse(localStorage.getItem(key)||'null');if(a){state.favorites=Array.isArray(a.favorites)?a.favorites.filter(valid).slice(0,100):[];state.history=Array.isArray(a.history)?a.history.filter(x=>valid(x)&&Number.isFinite(x.at)&&Date.now()-x.at<days&&Date.now()>=x.at).slice(0,30):[];state.enabled=a.enabled===true;if(!state.enabled)state.history=[]}}catch{available=false}
+function save(){try{localStorage.setItem(key,JSON.stringify(state));available=true;return true}catch{available=false;return false}}
+const button=(text,fn)=>{const b=el('button',text,'id-reader-btn');b.type='button';b.addEventListener('click',fn);return b};
+const dialog=el('dialog',undefined,'id-library');dialog.setAttribute('aria-labelledby','id-library-title');const title=el('h2','Minha biblioteca');title.id='id-library-title';const desc=el('p','Salve conteúdos e, se desejar, retome suas leituras neste navegador. Nenhuma conta necessária.','muted');const content=el('div');const status=el('p','','muted');status.setAttribute('role','status');const close=button('Fechar',()=>dialog.close());dialog.append(title,desc,content,status,close);document.body.append(dialog);
+let previousFocus=null;dialog.addEventListener('close',()=>previousFocus?.focus());
+function announce(message){status.textContent=message}
+function render(){content.replaceChildren();const toggle=button(state.enabled?'Desativar histórico e apagar registros':'Ativar histórico de leitura',()=>{state.enabled=!state.enabled;if(!state.enabled)state.history=[];const ok=save();render();announce(ok?'Preferência atualizada.':'Armazenamento indisponível.');if(state.enabled)record()});toggle.setAttribute('aria-pressed',String(state.enabled));content.append(toggle);
+for(const [name,list,history] of [['Favoritos',state.favorites,false],['Leituras recentes',state.history,true]]){content.append(el('h3',name));if(!list.length){content.append(el('p','Nenhum conteúdo salvo.','muted'));continue}const ul=el('ul',undefined,'id-library-list');for(const item of list){const li=el('li'),a=el('a',item.title);a.href=item.path+(history&&item.progress>0&&item.progress<100?'?retomar=1':'');li.append(a);if(history)li.append(el('small',Math.round(item.progress||0)+'% lido'));else li.append(button('Remover',()=>{state.favorites=state.favorites.filter(x=>x.path!==item.path);save();render();sync()}));ul.append(li)}content.append(ul)}
+content.append(button('Apagar biblioteca',()=>{if(confirm('Apagar todos os favoritos e o histórico deste navegador?')){state.favorites=[];state.history=[];state.enabled=false;save();render();sync();announce('Biblioteca limpa.')}}));if(!available)announce('O armazenamento local não está disponível.');}
+function open(){previousFocus=document.activeElement;render();if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','')}
+const footer=document.querySelector('footer');if(footer){const b=button('Minha biblioteca',open);b.classList.add('id-library-launch');footer.append(b)}
+const article=document.querySelector('.article-shell > article'), body=article?.querySelector('.article-body');
+let record=()=>{},sync=()=>{};
+if(!article||!body||!/^\/blog\/[^/]+\/(?:index\.html)?$/.test(location.pathname))return;
+const path=location.pathname.replace(/index\.html$/,'');if(!/^\/blog\/[a-z0-9-]+\/$/.test(path))return;
+const label=(article.querySelector('h1')?.textContent||document.title).trim().slice(0,250);
+const toolbar=el('div',undefined,'id-reader-tools'), msg=el('span','','muted');msg.setAttribute('role','status');const fav=button('Salvar artigo',()=>{const exists=state.favorites.some(x=>x.path===path);state.favorites=exists?state.favorites.filter(x=>x.path!==path):[{path,title:label},...state.favorites].slice(0,100);const ok=save();sync();msg.textContent=ok?(exists?'Artigo removido dos favoritos.':'Artigo salvo neste navegador.'):'Armazenamento indisponível.'});
+sync=()=>{const on=state.favorites.some(x=>x.path===path);fav.textContent=on?'★ Salvo':'☆ Salvar artigo';fav.setAttribute('aria-pressed',String(on))};sync();
+const share=button('Compartilhar',async()=>{const url=location.origin+path;try{if(navigator.share){await navigator.share({title:label,url});return}await navigator.clipboard.writeText(url);msg.textContent='Link copiado.'}catch(e){if(e.name==='AbortError')return;msg.textContent='Copie o endereço: '+url}});
+const remaining=el('span','','id-reader-remaining');toolbar.append(fav,share,button('Minha biblioteca',open),remaining,msg);article.querySelector('.byline')?.after(toolbar);
+const words=body.textContent.trim().split(/\s+/).length, minutes=Math.max(1,Math.ceil(words/220));
+function progress(){const rect=body.getBoundingClientRect();return Math.max(0,Math.min(100,((innerHeight*.7-rect.top)/Math.max(1,rect.height))*100))}
+let last=0;record=()=>{if(!state.enabled)return;state.history=[{path,title:label,at:Date.now(),progress:Math.round(progress())},...state.history.filter(x=>x.path!==path)].slice(0,30);save();last=Date.now()};
+const previous=state.history.find(x=>x.path===path);if(state.enabled&&previous&&new URLSearchParams(location.search).get('retomar')==='1'&&previous.progress>0){requestAnimationFrame(()=>scrollTo({top:Math.max(0,body.getBoundingClientRect().top+scrollY+body.offsetHeight*previous.progress/100-innerHeight*.7),behavior:'instant'}))}
+function update(){remaining.textContent=progress()>=99?'Leitura concluída':Math.max(1,Math.ceil(minutes*(1-progress()/100)))+' min restantes (estimativa)';if(state.enabled&&Date.now()-last>4000)record()}
+let pending=false;window.addEventListener('scroll',()=>{if(!pending){pending=true;requestAnimationFrame(()=>{pending=false;update()})}},{passive:true});window.addEventListener('pagehide',record);update();
+const terms=[['SEO','Otimização para descoberta e visibilidade em mecanismos de busca.'],['GEO','Otimização da visibilidade em respostas generativas, sem garantia de citação.'],['AEO','Estruturação de conteúdo para respostas diretas às perguntas.'],['ROI','Retorno sobre investimento: (retorno atribuível − custo) ÷ custo.'],['CTR','Taxa de cliques: cliques divididos por impressões.'],['UTM','Parâmetros de URL utilizados para identificar campanhas.'],['NHI','Identidades não humanas: identidades digitais de aplicações, serviços e agentes.'],['IA','Inteligência artificial: sistemas capazes de realizar tarefas que envolvem inferência e processamento de informações.'],['CAC','Custo de aquisição de cliente.'],['CPL','Custo por lead.']];
+const source=body.textContent;const match=terms.filter(([term])=>new RegExp('(^|[^A-Za-z0-9])'+term+'([^A-Za-z0-9]|$)').test(source));
+if(match.length){const panel=el('details',undefined,'id-glossary');panel.append(el('summary','Glossário deste artigo ('+match.length+')'));const dl=el('dl');for(const [term,def] of match){dl.append(el('dt',term),el('dd',def))}panel.append(dl);body.after(panel)}
+})();
