@@ -1,0 +1,119 @@
+name: IndexNow - notificar buscas
+on:
+  workflow_run:
+    workflows: ["pages build and deployment"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: indexnow-notifications
+  cancel-in-progress: false
+jobs:
+  notify:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SITE: https://joaopaulof182-lang.github.io
+      INDEXNOW_KEY: 8b74c87b4042071b4a9960e2dc74ba8b
+      INITIAL_BASE: 0f114d24bbefd986f41023e978256fc3b0733094
+    steps:
+      - name: Verificar deploy, selecionar URLs e enviar IndexNow
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import base64, json, os, re, time
+          import urllib.request, urllib.error, urllib.parse
+          import xml.etree.ElementTree as ET
+          repo = os.environ["GITHUB_REPOSITORY"]
+          site = os.environ["SITE"]
+          key = os.environ["INDEXNOW_KEY"]
+          api = "https://api.github.com/repos/" + repo
+          event = json.load(open(os.environ["GITHUB_EVENT_PATH"]))
+          ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+          def get(path):
+              req = urllib.request.Request(api + path, headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"], "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"})
+              with urllib.request.urlopen(req, timeout=25) as res:
+                  return json.load(res)
+          def pages(sha):
+              obj = get("/contents/sitemap.xml?ref=" + sha)
+              root = ET.fromstring(base64.b64decode(obj["content"]))
+              assert root.tag == "{http://www.sitemaps.org/schemas/sitemap/0.9}urlset", "Sitemap inválido"
+              urls = set()
+              for el in root.findall("s:url/s:loc", ns):
+                  u = (el.text or "").strip()
+                  p = urllib.parse.urlsplit(u)
+                  if p.scheme != "https" or p.netloc != urllib.parse.urlsplit(site).netloc or p.query or p.fragment or not p.path.endswith("/") or p.path.startswith("/admin/"):
+                      raise ValueError("URL não permitida no sitemap: " + u)
+                  urls.add(u)
+              if not urls: raise ValueError("Sitemap vazio")
+              return urls
+          def blobs(sha):
+              tree = get("/git/trees/" + sha + "?recursive=1")
+              if tree.get("truncated"): raise RuntimeError("Árvore truncada")
+              return {e["path"]: e["sha"] for e in tree["tree"] if e["type"] == "blob"}
+          def public(path):
+              req = urllib.request.Request(site + path, headers={"User-Agent": "InteligenciaDigital-IndexNow/1.0", "Cache-Control": "no-cache"})
+              with urllib.request.urlopen(req, timeout=20) as res:
+                  return res.read()
+          manual = os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch"
+          runs = get("/actions/runs?branch=main&status=success&per_page=100")["workflow_runs"]
+          deployed = [r for r in runs if r["name"] == "pages build and deployment"]
+          if manual:
+              if not deployed: raise RuntimeError("Nenhum deploy bem-sucedido encontrado")
+              run = max(deployed, key=lambda r:r["run_number"])
+          else:
+              run = event["workflow_run"]
+          sha = run["head_sha"]
+          urls = pages(sha)
+          # Enviar somente páginas que mudaram desde o deploy anterior.
+          prior = [r for r in deployed if r["run_number"] < run["run_number"] and r["head_sha"] != sha]
+          previous = max(prior, key=lambda r:r["run_number"])["head_sha"] if prior else None
+          if manual or previous is None or previous == os.environ["INITIAL_BASE"]:
+              changed = urls
+          else:
+              old = pages(previous)
+              before, after = blobs(previous), blobs(sha)
+              changed = (urls - old) | (old - urls)
+              for u in urls & old:
+                  path = urllib.parse.unquote(urllib.parse.urlsplit(u).path).lstrip("/") + "index.html"
+                  if before.get(path) != after.get(path):
+                      changed.add(u)
+          # Conferir a chave e o sitemap efetivamente servidos pelo Pages.
+          for attempt in range(5):
+              try:
+                  if public("/" + key + ".txt").decode("utf-8").strip() != key:
+                      raise ValueError("Chave pública não corresponde")
+                  live = ET.fromstring(public("/sitemap.xml"))
+                  live_urls = {(e.text or "").strip() for e in live.findall("s:url/s:loc", ns)}
+                  if live_urls != urls:
+                      raise ValueError("Sitemap público ainda não corresponde ao deploy")
+                  break
+              except (OSError, ValueError, ET.ParseError) as exc:
+                  if attempt == 4: raise
+                  print("Aguardando propagação:", exc)
+                  time.sleep(15)
+          if not changed:
+              print("Nenhuma URL nova, alterada ou removida. Nada enviado.")
+              raise SystemExit(0)
+          payload = {"host": urllib.parse.urlsplit(site).netloc, "key": key, "keyLocation": site + "/" + key + ".txt"}
+          ordered = sorted(changed)
+          for offset in range(0, len(ordered), 1000):
+              batch = ordered[offset:offset+1000]
+              req = urllib.request.Request("https://api.indexnow.org/indexnow", data=json.dumps(dict(payload, urlList=batch)).encode("utf-8"), headers={"Content-Type":"application/json; charset=utf-8", "User-Agent":"InteligenciaDigital-IndexNow/1.0"}, method="POST")
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as res:
+                      code = res.status
+              except urllib.error.HTTPError as exc:
+                  raise RuntimeError("IndexNow HTTP " + str(exc.code) + ": " + exc.read(500).decode("utf-8", "replace")) from None
+              if code not in (200,202): raise RuntimeError("Resposta inesperada: " + str(code))
+              print("IndexNow HTTP", code, "- URLs recebidas:", len(batch))
+              if code == 202: print("Validação da chave pendente.")
+              for u in batch: print(u)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              out.write("## IndexNow\n\nURLs notificadas: " + str(len(ordered)) + "\n\nRecebimento não garante indexação.\n")
+          PY
