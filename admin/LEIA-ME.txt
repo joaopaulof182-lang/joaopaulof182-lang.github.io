@@ -1,0 +1,26 @@
+INTELIGÊNCIA DIGITAL — CMS 1.0 / Atualização V1.4
+
+INSTALAÇÃO
+1. Extraia o ZIP. Envie apenas a pasta admin inteira para a raiz do repositório joaopaulof182-lang/joaopaulof182-lang.github.io, branch main. Não substitua index.html da raiz nem assets do site.
+2. Faça commit e confira Actions > pages build and deployment.
+3. Abra https://joaopaulof182-lang.github.io/admin/.
+4. Teste o editor em modo demonstração. Os cinco artigos iniciais são cópias; os artigos reais são carregados ao conectar.
+
+AUTORIZAÇÃO (uma vez por token; conecte de novo a cada sessão)
+1. Em https://github.com/settings/personal-access-tokens/new, crie um fine-grained personal access token. Nome: CMS Inteligência Digital. Validade curta, por exemplo 30 dias.
+2. Resource owner: joaopaulof182-lang. Repository access: Only select repositories; escolha somente joaopaulof182-lang.github.io.
+3. Repository permissions > Contents: Read and write; Metadata: Read-only (automático). Não conceda acesso a todos os repositórios ou outras permissões.
+4. Gere o token. Nunca o envie pelo chat ou salve no GitHub. Cole somente no campo de senha do CMS hospedado no endereço oficial, em uma sessão confiável. O CMS não persiste o token. Ao sair ou recarregar, conecte novamente. Revogue o token no GitHub se não precisar mais dele.
+
+PUBLICAÇÃO
+1. Conecte GitHub. Clique Novo artigo, preencha campos obrigatórios e escreva no editor. Formatação por barra de ferramentas. Para links, selecione texto antes de clicar Link. Colagem de texto é sem formatação por segurança. Imagem de capa opcional; JPG/PNG/WebP até 5 MB, convertida para WebP.
+2. Salve rascunho local e exporte JSON como backup; não inclua informações confidenciais. Rascunhos não são publicados nem sincronizados.
+3. Confira a prévia, SEO e categoria. Publicar no GitHub cria um commit com o artigo, página inicial, catálogo, quatro categorias, sitemap e RSS (e capa, se nova). O commit não força a atualização da branch: se outra alteração ocorrer durante o processo, repita após conferir.
+4. Verifique Actions e abra o artigo publicado. Para editar artigos, conecte e clique Editar no catálogo real. A URL de artigos existentes fica bloqueada para preservar links.
+5. O CMS consulta os arquivos atuais do repositório para preservar a tag do Search Console e a referência aos scripts de Analytics. Não modifica arquivos de ferramentas. É compatível com a estrutura V1.2/V1.3; se a estrutura mudar, poderá interromper a publicação e exigir adaptação. O deploy depende das configurações atuais do Pages (main / root).
+
+LIMITES
+O endereço admin é público; a permissão de escrita é controlada pela API do GitHub. Não é login OAuth nem painel com contas individuais. Não há agendamento, biblioteca global de mídia, IA, relatório Analytics ou exclusão de artigos. Rascunhos locais podem desaparecer ao limpar dados do navegador. Imagens dentro do corpo não são suportadas nesta versão; a edição sanitiza o HTML e pode simplificar formatação antiga. As capas removidas/substituídas continuam no histórico e no repositório até limpeza manual. Use o GitHub para restaurar versões anteriores.
+
+TESTES
+Sintaxe JavaScript validada; editor, rascunho, prévia, edição e fluxo de commit testados em Chromium com API GitHub simulada. Teste real de autenticação, commit e deploy ainda necessário após instalação. Nenhuma credencial real foi usada.
