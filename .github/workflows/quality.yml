@@ -1,0 +1,69 @@
+name: Auditoria de qualidade do portal
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '23 12 * * 1'
+permissions:
+  contents: read
+concurrency:
+  group: portal-quality
+  cancel-in-progress: true
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Auditoria estática de todas as URLs
+        run: python3 .github/audit/static_audit.py
+      - name: Instalar Lighthouse
+        if: always()
+        run: npm install --global lighthouse@12.8.2 --no-audit --no-fund
+      - name: Testar páginas em Chrome
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p audit-results
+          python3 -m http.server 8765 --bind 127.0.0.1 > audit-results/server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in {1..15}; do curl --fail --silent http://127.0.0.1:8765/ > /dev/null && break; sleep 1; done
+          export CHROME_PATH="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROME_PATH"
+          failed=0
+          audit() {
+            local name="$1" url="$2" device="$3"
+            local args=()
+            if [ "$device" = desktop ]; then args+=(--preset=desktop); fi
+            if ! lighthouse "$url" "${args[@]}" --quiet --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" --only-categories=performance,accessibility,best-practices,seo --output=json --output=html --output-path="audit-results/$name"; then
+              echo "::warning::Lighthouse falhou: $name"
+              failed=1
+            fi
+          }
+          audit home-mobile http://127.0.0.1:8765/ mobile
+          audit home-desktop http://127.0.0.1:8765/ desktop
+          audit artigo-mobile http://127.0.0.1:8765/blog/identidades-nao-humanas-agentes-ia/ mobile
+          audit laboratorio-mobile http://127.0.0.1:8765/ferramentas/ mobile
+          audit governanca-mobile http://127.0.0.1:8765/ferramentas/gerador-fichas-governanca-ia/ mobile
+          if [ "$GITHUB_EVENT_NAME" != push ]; then
+            audit site-publico-mobile https://joaopaulof182-lang.github.io/ mobile
+          fi
+          exit "$failed"
+      - name: Consolidar resultados e sinalizar metas
+        if: always()
+        run: python3 .github/audit/summarize.py
+      - name: Salvar relatórios
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: auditoria-portal-${{ github.run_id }}
+          path: audit-results/
+          retention-days: 14
+          if-no-files-found: warn
