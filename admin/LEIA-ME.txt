@@ -1,4 +1,4 @@
-INTELIGÊNCIA DIGITAL — CMS 1.0 / Atualização V1.4
+NEXOLHAR — CMS 1.0 / Atualização V1.4
 
 INSTALAÇÃO
 1. Extraia o ZIP. Envie apenas a pasta admin inteira para a raiz do repositório joaopaulof182-lang/joaopaulof182-lang.github.io, branch main. Não substitua index.html da raiz nem assets do site.
@@ -7,7 +7,7 @@ INSTALAÇÃO
 4. Teste o editor em modo demonstração. Os cinco artigos iniciais são cópias; os artigos reais são carregados ao conectar.
 
 AUTORIZAÇÃO (uma vez por token; conecte de novo a cada sessão)
-1. Em https://github.com/settings/personal-access-tokens/new, crie um fine-grained personal access token. Nome: CMS Inteligência Digital. Validade curta, por exemplo 30 dias.
+1. Em https://github.com/settings/personal-access-tokens/new, crie um fine-grained personal access token. Nome: CMS Nexolhar. Validade curta, por exemplo 30 dias.
 2. Resource owner: joaopaulof182-lang. Repository access: Only select repositories; escolha somente joaopaulof182-lang.github.io.
 3. Repository permissions > Contents: Read and write; Metadata: Read-only (automático). Não conceda acesso a todos os repositórios ou outras permissões.
 4. Gere o token. Nunca o envie pelo chat ou salve no GitHub. Cole somente no campo de senha do CMS hospedado no endereço oficial, em uma sessão confiável. O CMS não persiste o token. Ao sair ou recarregar, conecte novamente. Revogue o token no GitHub se não precisar mais dele.

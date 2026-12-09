@@ -7,7 +7,7 @@ const roi=$('#roi-form');if(roi){function update(){const cost=$('#cost').valueAs
 const utm=$('#utm-form');if(utm){const output=$('#utm-result');utm.addEventListener('submit',e=>{e.preventDefault();try{const url=new URL($('#destination').value.trim());if(!['https:','http:'].includes(url.protocol))throw Error();for(const key of ['source','medium','campaign','content','term']){const val=$('#utm-'+key).value.trim();if(val)url.searchParams.set('utm_'+key,val);}output.textContent=url.href;$('#copy-utm').disabled=false;}catch{output.textContent='Insira uma URL válida, iniciada por https:// ou http://.';$('#copy-utm').disabled=true;}});$('#copy-utm').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(output.textContent);$('#copy-status').textContent='Link copiado.';}catch{const range=document.createRange();range.selectNodeContents(output);const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);$('#copy-status').textContent='Link selecionado. Use Ctrl+C ou Cmd+C para copiar.';}});}
 const serp=$('#serp-form');if(serp){function update(){for(const key of ['title','url','description']){$('#preview-'+key).textContent=$('#serp-'+key).value||'—';}$('#title-count').textContent=$('#serp-title').value.length+' caracteres';$('#description-count').textContent=$('#serp-description').value.length+' caracteres';}serp.addEventListener('input',update);update();}
 
-/* Inteligência Digital v1.3 — medição opcional, sem dados dos formulários. */
+/* Nexolhar v1.3 — medição opcional, sem dados dos formulários. */
 (()=>{
   'use strict';
   if(window.IDigitalAnalytics) return;
